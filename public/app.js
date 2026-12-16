@@ -1,7 +1,7 @@
 import { createPaymentLink, openPaymentLink, fromBase64Url, commitmentFor } from "./crypto.mjs";
-import { explorerView, buildReceipt, receiptText, checkOnChain } from "../src/explorer.mjs";
+import { explorerView, buildReceipt, receiptText, checkOnChain, amountMatchesLink } from "../src/explorer.mjs";
 import {
-  connectWallet, sendDeposit, sendClaim, sendRefund,
+  connectWallet, sendDeposit, sendClaim, sendRefund, refundDelayForExpiry,
   shortAddress, friendlyWalletError,
 } from "../src/wallet.mjs";
 import {
@@ -108,9 +108,21 @@ function showTx(el, label, result) {
 let lastPayment = null;
 
 function renderRows(table, rows) {
-  table.innerHTML = rows.map((r) =>
-    `<tr><td><strong>${r.label}</strong><br><small>${r.note}</small></td><td>${r.value}</td></tr>`,
-  ).join("");
+  // Built with textContent only: link data is attacker-controlled JSON and
+  // must never be parsed as HTML.
+  table.replaceChildren(...rows.map((r) => {
+    const tr = document.createElement("tr");
+    const left = document.createElement("td");
+    const strong = document.createElement("strong");
+    strong.textContent = r.label;
+    const small = document.createElement("small");
+    small.textContent = r.note;
+    left.append(strong, document.createElement("br"), small);
+    const right = document.createElement("td");
+    right.textContent = r.value;
+    tr.append(left, right);
+    return tr;
+  }));
 }
 
 function currentReceipt() {
@@ -151,8 +163,10 @@ $("create").onclick = async () => {
     $("created").hidden = false;
     lastPayment = {
       commitment, denomination, expiresAt, status: "created",
-      // Refund opens when the link expires; with no expiry, after 7 days.
-      refundDelaySec: expiryMs ? Math.floor(expiryMs / 1000) : 604800,
+      // Refund opens 1h after link expiry (grace vs claim front-running);
+      // with no expiry, after 7 days.
+      refundDelaySec: refundDelayForExpiry(expiryMs),
+      refundAfter: expiresAt ? expiresAt + 3600_000 : Date.now() + 604800_000,
     };
     renderRows($("explorerPrivate"), explorerView(lastPayment).private);
     $("explorerCard").hidden = false;
@@ -258,11 +272,14 @@ async function show(fragment) {
     $("claimStatus").hidden = true;
     $("claimChainStatus").textContent = "Checking deposit status on BSC Testnet (read-only)…";
     try {
-      const { status } = await checkOnChain(commitment);
+      const { status, deposit } = await checkOnChain(commitment);
       openedPayment.status = status === "not-found" ? "created" : status;
+      const mismatch = status !== "not-found" && !amountMatchesLink(deposit, data.amount);
       $("claimChainStatus").textContent = status === "not-found"
         ? "On-chain status: not deposited yet. The sender must deposit before this link can be claimed."
-        : `On-chain status: ${status}.`;
+        : mismatch
+          ? `Warning: this link promises ${data.amount} ${data.token}, but the deposit on-chain is a different fixed size. Do not trust the promised amount — claiming pays only what was actually deposited.`
+          : `On-chain status: ${status}. Deposit matches the amount in this link.`;
       $("claim").disabled = !(status === "deposited" || status === "refundable");
       $("refundClaim").hidden = status !== "refundable";
     } catch (e) {
@@ -318,4 +335,9 @@ $("open").onclick = () => {
   show(v.includes("#") ? v.split("#")[1] : v);
 };
 
-if (location.hash.length > 1) show(location.hash.slice(1));
+if (location.hash.length > 1) {
+  const fragment = location.hash.slice(1);
+  // Clear the secret from the URL bar and history once read into memory.
+  history.replaceState(null, "", location.pathname + location.search);
+  show(fragment);
+}

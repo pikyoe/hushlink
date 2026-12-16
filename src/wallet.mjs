@@ -7,7 +7,7 @@
 // with status 0x1. tBNB is testnet money with no real value.
 
 import { ESCROW_CONTRACT, BSC_TESTNET_RPC } from "./explorer.mjs";
-import { assertDenomination } from "./crypto.mjs";
+import { assertDenomination, ZERO_ADDRESS } from "./crypto.mjs";
 
 export const BSC_TESTNET = {
   chainId: 97,
@@ -55,13 +55,22 @@ function bytes32Hex(value, label) {
 function addressHex(value, label = "Address") {
   const clean = String(value ?? "").replace(/^0x/, "").toLowerCase();
   if (!/^[0-9a-f]{40}$/.test(clean)) throw new Error(`${label} must be an EVM address`);
+  if ("0x" + clean === ZERO_ADDRESS) throw new Error(`${label} must not be the zero address — funds sent there are burned`);
   return clean;
+}
+
+/** Refund opens 1h after link expiry so the depositor cannot front-run a
+ * claim sent just before expiry. No expiry: refund after 7 days. */
+export function refundDelayForExpiry(expiryMs) {
+  if (expiryMs == null) return 604800;
+  return Math.floor(expiryMs / 1000) + 3600;
 }
 
 const word = (hex) => hex.padStart(64, "0");
 
 /** deposit(bytes32 commitment, uint64 refundDelay) — payable, value = denomination. */
 export function encodeDeposit(commitment, refundDelaySec) {
+  if (!Number.isInteger(refundDelaySec)) throw new Error("Refund delay must be a whole number of seconds");
   const delay = BigInt(refundDelaySec);
   if (delay < 0n || delay > 0xffffffffffffffffn) throw new Error("Refund delay out of range");
   return SELECTORS.deposit + bytes32Hex(commitment, "Commitment") + word(delay.toString(16));
@@ -196,6 +205,9 @@ export function nextStatus(current, action) {
 }
 
 async function sendAndWait(provider, tx, action, currentStatus, opts) {
+  // Validate the status move BEFORE sending: validating after the receipt
+  // would report failure for a transaction that already succeeded on-chain.
+  const status = nextStatus(currentStatus, action);
   requireProvider(provider);
   // Guard the chain again right before sending: a wallet can switch networks
   // between connect and click, and this must never send on mainnet.
@@ -210,7 +222,7 @@ async function sendAndWait(provider, tx, action, currentStatus, opts) {
     throw new Error(friendlyWalletError(error));
   }
   const receipt = await waitForReceipt(provider, hash, opts);
-  return { hash, receipt, status: nextStatus(currentStatus, action), explorerUrl: explorerTxUrl(hash) };
+  return { hash, receipt, status, explorerUrl: explorerTxUrl(hash) };
 }
 
 /** Deposit the fixed denomination under the link commitment. User signs. */

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <title>HushLink — Private Payment Links on BNB Chain</title>
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -11,6 +12,7 @@
   <h1>🔒 HushLink</h1>
   <p class="tag">Send a payment link. The public sees a locked box — not who it is for, not how much is inside.</p>
   <p class="badge">BNB Smart Chain Testnet · AnomaPay track · Onchain Privacy Made Easy</p>
+  <p class="steps"><strong>1.</strong> Lock a fixed size in a box &nbsp;→&nbsp; <strong>2.</strong> Share the link like cash &nbsp;→&nbsp; <strong>3.</strong> They claim to any address. The public sees the box, never who it is for.</p>
 
   <section class="card">
     <h2>Your AnomaPay identity (real SDK)</h2>
@@ -75,6 +77,7 @@
       </select>
     </label>
     <button id="create">Create link</button>
+    <p class="warn">Anyone holding the link can claim it — treat it like cash. Never post it publicly.</p>
     <div id="created" hidden>
       <p><strong>Your private link</strong> (the secret part after <code>#</code> never reaches any server):</p>
       <textarea id="link" readonly rows="3"></textarea>

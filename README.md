@@ -61,7 +61,7 @@ remains the BSC Testnet escrow contract, and the UI says so.
 
 ```bash
 npm install
-npm test          # 32 tests: link crypto (8) + AnomaPay keyring/Pay Address (7) + explorer/receipt (6) + wallet (11)
+npm test          # 41 tests: link crypto (8) + AnomaPay keyring/Pay Address (7) + explorer/receipt (6) + wallet (11) + audit hardening (9)
 npm run build     # bundle demo (incl. SDK) -> public/app.bundle.js + dist-single.html
 npm start         # serve the demo site on http://localhost:4173
 ```
@@ -78,7 +78,8 @@ deploy to any static host (Cloudflare Pages, Vercel, GitHub Pages).
 - `src/explorer.mjs` — explorer view (public vs private) + selective receipt + read-only on-chain check
 - `src/wallet.mjs` — browser-wallet deposit/claim/refund on BSC Testnet (EIP-1193, chain-97 guard, user signs, no keys in code)
 - `public/` — demo site + plain-language privacy explainer
-- `test/` — `crypto.test.mjs` (8) + `anoma.test.mjs` (7) + `explorer.test.mjs` (6) + `wallet.test.mjs` (11, mock provider)
+- `test/` — `crypto.test.mjs` (8) + `anoma.test.mjs` (7) + `explorer.test.mjs` (6) + `wallet.test.mjs` (11, mock provider) + `hardening.test.mjs` (9, audit reproductions)
+- `docs/CONTRACT-AUDIT.md` — internal audit 16 Dec 2026: findings, client fixes, v2 recommendations
 
 ## Safety
 
@@ -87,7 +88,8 @@ treat links like cash. This is a hackathon demo, not audited production code.
 
 ## Status / remaining
 
-- [x] Crypto core + tests passing (32/32 incl. AnomaPay keyring/Pay Address + explorer/receipt + wallet)
+- [x] Crypto core + tests passing (41/41 incl. AnomaPay keyring/Pay Address + explorer/receipt + wallet + audit hardening)
+- [x] Internal audit + hardening (16 Dec 2026): status validated before sending, link amount checked against on-chain deposit, crafted-payload validation, no-innerHTML rendering, fragment cleared from history, refund grace period, mobile UX — see `docs/CONTRACT-AUDIT.md`
 - [x] Explorer view + selective receipt in demo (16 Dec 2026): public-vs-private panel, read-only `eth_call` status check against the escrow contract, receipt with holder-chosen fields only (secret/recipient/memo can never enter it)
 - [x] Real AnomaPay SDK 2.0.1 keyring + Pay Address in demo (Path B, 16 Dec 2026)
 - [ ] AnomaPay shielded-transfer settlement (Path A — gated on backend network config)

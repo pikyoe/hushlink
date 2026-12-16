@@ -10,6 +10,24 @@ export const ESCROW_CONTRACT = "0x4fb0e1096d11b924aba6cf15f43d95ea1b44639d";
 export const BSC_TESTNET_RPC = "https://data-seed-prebsc-1-s1.binance.org:8545";
 // keccak256("deposits(bytes32)")[:4] — public getter of the deposits mapping.
 export const DEPOSITS_SELECTOR = "0x3d4dff7b";
+export const LINK_STATUSES = ["created", "deposited", "refundable", "claimed", "refunded", "not-found"];
+const DENOMINATION_WEI = { "0.01": 10000000000000000n, "0.05": 50000000000000000n, "0.1": 100000000000000000n, "0.5": 500000000000000000n, "1": 1000000000000000000n };
+
+export function assertStatus(status) {
+  if (!LINK_STATUSES.includes(status)) throw new Error(`Unknown link status: ${JSON.stringify(String(status)).slice(0, 40)}`);
+  return status;
+}
+export function assertDenominationValue(denomination) {
+  if (!(String(Number(denomination)) in DENOMINATION_WEI)) {
+    throw new Error("Denomination must be one of the fixed denominations: 0.01, 0.05, 0.1, 0.5, 1");
+  }
+  return Number(denomination);
+}
+/** True only if the on-chain deposit equals the amount the link promises. */
+export function amountMatchesLink(deposit, amount) {
+  const expected = DENOMINATION_WEI[String(Number(amount))];
+  return expected != null && deposit?.amountWei === expected;
+}
 
 export function shortCommitment(commitment) {
   const c = String(commitment ?? "");
@@ -25,16 +43,18 @@ function isoOrNull(ms) {
  * status: "created" (demo link, not deposited) | "deposited" | "claimed" |
  *         "refunded" | "not-found"
  */
-export function explorerView({ commitment, denomination, status = "created", expiresAt = null }) {
+export function explorerView({ commitment, denomination, status = "created", expiresAt = null, refundAfter = null }) {
   if (!/^0x[0-9a-fA-F]{64}$/.test(commitment ?? "")) {
     throw new Error("Commitment must be a 32-byte hex hash");
   }
+  denomination = assertDenominationValue(denomination);
+  assertStatus(status);
   return {
     public: [
       { label: "Commitment hash", value: commitment, note: "sha256(secret). A hash reveals nothing about who the payment is for." },
       { label: "Fixed denomination", value: `${denomination} tBNB`, note: "One of five fixed sizes, so the amount cannot fingerprint this payment." },
       { label: "Status", value: status, note: "Anyone can see a box exists and whether it was opened — not by whom it was meant for." },
-      { label: "Expiry / refund after", value: isoOrNull(expiresAt) ?? "not set", note: "After this time an unclaimed deposit can be refunded to the sender." },
+      { label: "Expiry / refund after", value: isoOrNull(refundAfter ?? expiresAt) ?? "not set", note: "Link expiry, then a grace period, then an unclaimed deposit can be refunded to the sender." },
       { label: "Escrow contract", value: ESCROW_CONTRACT, note: "BSC Testnet (chain 97). Demo settlement; shielded AnomaPay settlement is Path A." },
     ],
     private: [
@@ -54,6 +74,8 @@ const RECEIPT_FIELDS = ["status", "denomination", "expiry", "commitment", "contr
  * the input object.
  */
 export function buildReceipt(input, include = {}) {
+  assertStatus(input.status ?? "created");
+  if (input.denomination != null) assertDenominationValue(input.denomination);
   const all = {
     status: input.status ?? "created",
     denomination: input.denomination != null ? `${input.denomination} tBNB` : null,
@@ -119,8 +141,11 @@ export async function checkOnChain(commitment, fetchImpl = fetch) {
       params: [{ to: ESCROW_CONTRACT, data }, "latest"],
     }),
   });
-  const json = await res.json();
+  if (res && res.ok === false) throw new Error(`RPC error: HTTP ${res.status}`);
+  let json;
+  try { json = await res.json(); } catch { throw new Error("RPC error: unreadable response"); }
   if (json.error) throw new Error(`RPC error: ${json.error.message ?? "unknown"}`);
+  if (typeof json.result !== "string") throw new Error("RPC error: missing deposits() result");
   const deposit = decodeDepositResult(json.result);
   return { deposit, status: statusFromDeposit(deposit), source: BSC_TESTNET_RPC };
 }
