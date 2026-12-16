@@ -42,22 +42,41 @@ deposit → private transfer → withdraw shape, presented as a shareable link
 with a plain-language explainer. The production path is to settle claims
 through AnomaPay shielded transfers instead of the demo escrow contract.
 
+**Real SDK use today (Path B, 16 Dec 2026):** the demo imports the published
+`@anomaorg/anoma-app-sdk` 2.0.1 and uses its actual domain logic in the
+browser — `createUserKeyring` generates an ephemeral keyring,
+`getPayAddressFromKeyring` derives the user's Pay Address,
+`isValidPayAddress`/`decodePayAddress` validate Pay Addresses other people
+share. The seed stays in tab memory only (copyable by the holder, never sent
+or logged); closing the tab destroys an unsaved identity.
+
+**Honest limit:** shielded-transfer settlement (Path A) is behind
+`SHIELDED_TRANSFER_ENABLED = false` in `src/anoma.mjs`. The published 2.0.1
+package does not export the backend/indexer clients the docs describe, and
+`TransferBuilder` needs a verifying key from the backend network
+configuration, which is not yet available to us. Until it is, demo settlement
+remains the BSC Testnet escrow contract, and the UI says so.
+
 ## Run it
 
 ```bash
-npm test          # 8 tests: roundtrip, no-leak public view, tamper, expiry, denominations
+npm install
+npm test          # 15 tests: link crypto (8) + AnomaPay keyring/Pay Address (7)
+npm run build     # bundle demo (incl. SDK) -> public/app.bundle.js + dist-single.html
 npm start         # serve the demo site on http://localhost:4173
 ```
 
-No dependencies. The demo site is static (`public/`) and ready to deploy to
-any static host (Cloudflare Pages, Vercel, GitHub Pages).
+The demo site is static (`public/`, after `npm run build`) and ready to
+deploy to any static host (Cloudflare Pages, Vercel, GitHub Pages).
+`dist-single.html` is the same demo as one self-contained file.
 
 ## Layout
 
 - `contracts/PrivatePaymentLink.sol` — BSC Testnet (chain 97) commitment escrow
 - `src/crypto.mjs` — isomorphic WebCrypto primitives (browser + Node)
+- `src/anoma.mjs` — real AnomaPay SDK keyring/Pay Address (Path B); Path A flag
 - `public/` — demo site + plain-language privacy explainer
-- `test/crypto.test.mjs` — test suite
+- `test/` — `crypto.test.mjs` (8) + `anoma.test.mjs` (7)
 
 ## Safety
 
@@ -66,7 +85,9 @@ treat links like cash. This is a hackathon demo, not audited production code.
 
 ## Status / remaining
 
-- [x] Crypto core + tests passing
+- [x] Crypto core + tests passing (15/15 incl. AnomaPay keyring/Pay Address)
+- [x] Real AnomaPay SDK 2.0.1 keyring + Pay Address in demo (Path B, 16 Dec 2026)
+- [ ] AnomaPay shielded-transfer settlement (Path A — gated on backend network config)
 - [x] Escrow contract (fixed denominations, nullifier, refund)
 - [x] Demo site with explainer
 - [x] Deploy contract to BSC Testnet — `0x4fb0e1096d11b924aba6cf15f43d95ea1b44639d` (chain 97, block 148714339, tx `0x8f15bf76e9f899bd13d386f4fbd09ae9baea0be7488a3dfdfb5e2270fe5e16fe`, verified on two RPCs)

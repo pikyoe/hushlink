@@ -3,9 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Private payment links for BNB Smart Chain Testnet — AnomaPay track, BNB Privacy Hackathon",
+  "description": "Private payment links for BNB Smart Chain Testnet \u2014 AnomaPay track, BNB Privacy Hackathon",
   "scripts": {
     "test": "node --test",
-    "start": "npx --yes serve public -l 4173"
+    "start": "npx --yes serve public -l 4173",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@anomaorg/anoma-app-sdk": "2.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

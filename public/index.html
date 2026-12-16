@@ -13,6 +13,35 @@
   <p class="badge">BNB Smart Chain Testnet · AnomaPay track · Onchain Privacy Made Easy</p>
 
   <section class="card">
+    <h2>Your AnomaPay identity (real SDK)</h2>
+    <p>This creates a real AnomaPay keyring with
+      <code>@anomaorg/anoma-app-sdk</code> 2.0.1, entirely in your browser,
+      and derives your <strong>Pay Address</strong> — the address people can
+      pay privately. No account, no server, nothing is sent anywhere.</p>
+    <button id="makeIdentity">Create ephemeral identity</button>
+    <div id="identity" hidden>
+      <label>Your Pay Address (safe to share)
+        <textarea id="payAddress" readonly rows="3"></textarea>
+      </label>
+      <button id="copyPayAddress">Copy Pay Address</button>
+      <button id="copySeed">Copy recovery seed (private!)</button>
+      <p class="warn">The seed exists only in this tab's memory. Closing the
+        tab destroys this identity unless you saved the seed. Anyone with the
+        seed controls the identity — treat it like cash.</p>
+    </div>
+    <label>Restore from a saved seed (64 hex characters)
+      <input id="seedInput" placeholder="seed hex…" autocomplete="off">
+    </label>
+    <button id="restoreIdentity">Restore identity</button>
+    <label>Check a Pay Address someone gave you
+      <textarea id="payAddressInput" rows="2" placeholder="Paste Pay Address"></textarea>
+    </label>
+    <button id="checkPayAddress">Validate with SDK</button>
+    <p id="payAddressCheck" hidden></p>
+    <p id="settlementLabel" class="warn"></p>
+  </section>
+
+  <section class="card">
     <h2>1. Create a private payment link</h2>
     <label>Recipient address
       <input id="recipient" placeholder="0x…" autocomplete="off">
@@ -62,6 +91,6 @@
     <p class="warn">Testnet demo. Never use real funds. Anyone with the link can claim — treat it like cash.</p>
   </section>
 </main>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.bundle.js"></script>
 </body>
 </html>
