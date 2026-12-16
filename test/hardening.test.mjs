@@ -114,3 +114,11 @@ test("audit: app.js renders explorer rows without innerHTML and clears the fragm
   assert.ok(app.includes("replaceState"), "opened fragment must be cleared from the URL/history");
   assert.ok(app.includes("amountMatchesLink"), "claim flow must compare on-chain amount with the link");
 });
+
+test("audit: public/crypto.mjs copy must not drift from src/crypto.mjs", async () => {
+  const [src, pub] = await Promise.all([
+    readFile(new URL("../src/crypto.mjs", import.meta.url), "utf8"),
+    readFile(new URL("../public/crypto.mjs", import.meta.url), "utf8"),
+  ]);
+  assert.equal(pub, src, "demo bundle imports public/crypto.mjs; keep it identical to src");
+});

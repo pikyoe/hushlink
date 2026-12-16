@@ -61,7 +61,7 @@ remains the BSC Testnet escrow contract, and the UI says so.
 
 ```bash
 npm install
-npm test          # 41 tests: link crypto (8) + AnomaPay keyring/Pay Address (7) + explorer/receipt (6) + wallet (11) + audit hardening (9)
+npm test          # 42 tests: link crypto (8) + AnomaPay keyring/Pay Address (7) + explorer/receipt (6) + wallet (11) + audit hardening (10)
 npm run build     # bundle demo (incl. SDK) -> public/app.bundle.js + dist-single.html
 npm start         # serve the demo site on http://localhost:4173
 ```
@@ -88,7 +88,7 @@ treat links like cash. This is a hackathon demo, not audited production code.
 
 ## Status / remaining
 
-- [x] Crypto core + tests passing (41/41 incl. AnomaPay keyring/Pay Address + explorer/receipt + wallet + audit hardening)
+- [x] Crypto core + tests passing (42/42 incl. AnomaPay keyring/Pay Address + explorer/receipt + wallet + audit hardening)
 - [x] Internal audit + hardening (16 Dec 2026): status validated before sending, link amount checked against on-chain deposit, crafted-payload validation, no-innerHTML rendering, fragment cleared from history, refund grace period, mobile UX — see `docs/CONTRACT-AUDIT.md`
 - [x] Explorer view + selective receipt in demo (16 Dec 2026): public-vs-private panel, read-only `eth_call` status check against the escrow contract, receipt with holder-chosen fields only (secret/recipient/memo can never enter it)
 - [x] Real AnomaPay SDK 2.0.1 keyring + Pay Address in demo (Path B, 16 Dec 2026)
