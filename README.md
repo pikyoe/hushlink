@@ -69,7 +69,8 @@ treat links like cash. This is a hackathon demo, not audited production code.
 - [x] Crypto core + tests passing
 - [x] Escrow contract (fixed denominations, nullifier, refund)
 - [x] Demo site with explainer
-- [ ] Deploy contract to BSC Testnet + wire wallet claim flow (compiled OK, solc 0.8.26; awaiting funded testnet deployer)
+- [x] Deploy contract to BSC Testnet — `0x4fb0e1096d11b924aba6cf15f43d95ea1b44639d` (chain 97, block 148714339, tx `0x8f15bf76e9f899bd13d386f4fbd09ae9baea0be7488a3dfdfb5e2270fe5e16fe`, verified on two RPCs)
+- [ ] Wire wallet claim flow in the demo UI
 - [x] Deploy demo site publicly — https://hushlink.pages.dev
 - [ ] Video pitch (scripted screen recording, no live speaking needed)
 - [ ] X post introducing HushLink
