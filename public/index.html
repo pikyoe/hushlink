@@ -42,6 +42,17 @@
   </section>
 
   <section class="card">
+    <h2>Wallet — BSC Testnet only</h2>
+    <p>Deposit and claim are signed by <strong>your own browser wallet</strong>.
+      This page never sees your private key. It only works on
+      <strong>BSC Testnet (chain 97)</strong> with <strong>tBNB, test money
+      with no real value</strong> — if your wallet is on another network,
+      connecting will ask it to switch.</p>
+    <button id="connectWallet">Connect wallet</button>
+    <p id="walletStatus">Not connected.</p>
+  </section>
+
+  <section class="card">
     <h2>1. Create a private payment link</h2>
     <label>Recipient address
       <input id="recipient" placeholder="0x…" autocomplete="off">
@@ -83,10 +94,14 @@
     <table id="explorerPrivate"></table>
     <button id="checkChain">Check on-chain status (read-only)</button>
     <p id="chainStatus" hidden></p>
-    <p class="warn">This demo creates the link locally; it does not deposit
-      on-chain yet, so the check will honestly report “not found” until a
-      deposit exists. The check itself is a read-only <code>eth_call</code>
-      to the escrow contract on BSC Testnet — no wallet, no transaction.</p>
+    <h3>Deposit this link on BSC Testnet</h3>
+    <p>Lock the fixed denomination in the escrow contract under this link's
+      commitment. Your wallet asks you to confirm; the chain sees only the
+      hash and the fixed size. Until you deposit, the status check honestly
+      reports “not found”.</p>
+    <button id="deposit">Deposit with my wallet (tBNB)</button>
+    <button id="refund" hidden>Refund to my wallet</button>
+    <p id="depositStatus" hidden></p>
   </section>
 
   <section class="card" id="receiptCard" hidden>
@@ -111,6 +126,18 @@
     <textarea id="paste" rows="3" placeholder="Paste link here"></textarea>
     <button id="open">Open link</button>
     <pre id="opened" hidden></pre>
+    <div id="claimBox" hidden>
+      <p id="claimChainStatus"></p>
+      <label>Claim to this address (you choose it now — it was never on-chain)
+        <input id="claimRecipient" placeholder="0x…" autocomplete="off">
+      </label>
+      <button id="claim">Claim with my wallet (tBNB)</button>
+      <button id="refundClaim" hidden>Refund to depositor wallet</button>
+      <p id="claimStatus" hidden></p>
+      <p class="warn">Claiming reveals the link secret on-chain and pays the
+        address above, exactly once. Anyone holding the link can do this —
+        treat the link like cash.</p>
+    </div>
   </section>
 
   <section class="card">
