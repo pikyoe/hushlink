@@ -55,14 +55,54 @@
     <label>Memo (private)
       <input id="memo" placeholder="e.g. invoice 42" autocomplete="off">
     </label>
+    <label>Link expiry
+      <select id="expiry">
+        <option value="3600000">1 hour</option>
+        <option value="86400000">24 hours</option>
+        <option value="604800000" selected>7 days</option>
+        <option value="">No expiry</option>
+      </select>
+    </label>
     <button id="create">Create link</button>
     <div id="created" hidden>
       <p><strong>Your private link</strong> (the secret part after <code>#</code> never reaches any server):</p>
       <textarea id="link" readonly rows="3"></textarea>
       <button id="copy">Copy link</button>
-      <p><strong>What the public chain sees:</strong></p>
-      <pre id="publicView"></pre>
     </div>
+  </section>
+
+  <section class="card" id="explorerCard" hidden>
+    <h2>Explorer view — check the privacy yourself</h2>
+    <p>Don't trust the claim, inspect it. This is exactly what a public
+      block explorer would show for this payment, next to what stays
+      private. The recipient, memo, and secret are not on-chain at all —
+      they exist only inside the link.</p>
+    <h3>👁 What the public sees</h3>
+    <table id="explorerPublic"></table>
+    <h3>🔒 What stays private</h3>
+    <table id="explorerPrivate"></table>
+    <button id="checkChain">Check on-chain status (read-only)</button>
+    <p id="chainStatus" hidden></p>
+    <p class="warn">This demo creates the link locally; it does not deposit
+      on-chain yet, so the check will honestly report “not found” until a
+      deposit exists. The check itself is a read-only <code>eth_call</code>
+      to the escrow contract on BSC Testnet — no wallet, no transaction.</p>
+  </section>
+
+  <section class="card" id="receiptCard" hidden>
+    <h2>Selective receipt</h2>
+    <p>Need to prove a payment to an accountant or client without opening
+      your whole history? Choose only the fields to share. The recipient,
+      memo, and claim secret can never enter a receipt.</p>
+    <label><input type="checkbox" id="rcStatus" checked> Status</label>
+    <label><input type="checkbox" id="rcDenomination" checked> Denomination</label>
+    <label><input type="checkbox" id="rcExpiry" checked> Expiry</label>
+    <label><input type="checkbox" id="rcCommitment" checked> Short commitment</label>
+    <label><input type="checkbox" id="rcContract"> Escrow contract</label>
+    <label><input type="checkbox" id="rcChain"> Chain</label>
+    <pre id="receiptView"></pre>
+    <button id="copyReceipt">Copy receipt</button>
+    <button id="downloadReceipt">Download receipt (.json)</button>
   </section>
 
   <section class="card">

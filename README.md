@@ -61,7 +61,7 @@ remains the BSC Testnet escrow contract, and the UI says so.
 
 ```bash
 npm install
-npm test          # 15 tests: link crypto (8) + AnomaPay keyring/Pay Address (7)
+npm test          # 21 tests: link crypto (8) + AnomaPay keyring/Pay Address (7) + explorer/receipt (6)
 npm run build     # bundle demo (incl. SDK) -> public/app.bundle.js + dist-single.html
 npm start         # serve the demo site on http://localhost:4173
 ```
@@ -75,8 +75,9 @@ deploy to any static host (Cloudflare Pages, Vercel, GitHub Pages).
 - `contracts/PrivatePaymentLink.sol` — BSC Testnet (chain 97) commitment escrow
 - `src/crypto.mjs` — isomorphic WebCrypto primitives (browser + Node)
 - `src/anoma.mjs` — real AnomaPay SDK keyring/Pay Address (Path B); Path A flag
+- `src/explorer.mjs` — explorer view (public vs private) + selective receipt + read-only on-chain check
 - `public/` — demo site + plain-language privacy explainer
-- `test/` — `crypto.test.mjs` (8) + `anoma.test.mjs` (7)
+- `test/` — `crypto.test.mjs` (8) + `anoma.test.mjs` (7) + `explorer.test.mjs` (6)
 
 ## Safety
 
@@ -85,7 +86,8 @@ treat links like cash. This is a hackathon demo, not audited production code.
 
 ## Status / remaining
 
-- [x] Crypto core + tests passing (15/15 incl. AnomaPay keyring/Pay Address)
+- [x] Crypto core + tests passing (21/21 incl. AnomaPay keyring/Pay Address + explorer/receipt)
+- [x] Explorer view + selective receipt in demo (16 Dec 2026): public-vs-private panel, read-only `eth_call` status check against the escrow contract, receipt with holder-chosen fields only (secret/recipient/memo can never enter it)
 - [x] Real AnomaPay SDK 2.0.1 keyring + Pay Address in demo (Path B, 16 Dec 2026)
 - [ ] AnomaPay shielded-transfer settlement (Path A — gated on backend network config)
 - [x] Escrow contract (fixed denominations, nullifier, refund)
