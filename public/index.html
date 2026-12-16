@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HushLink — Private Payment Links on BNB Chain</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <h1>🔒 HushLink</h1>
+  <p class="tag">Send a payment link. The public sees a locked box — not who it is for, not how much is inside.</p>
+  <p class="badge">BNB Smart Chain Testnet · AnomaPay track · Onchain Privacy Made Easy</p>
+
+  <section class="card">
+    <h2>1. Create a private payment link</h2>
+    <label>Recipient address
+      <input id="recipient" placeholder="0x…" autocomplete="off">
+    </label>
+    <label>Amount (fixed denominations only — this is on purpose)
+      <select id="amount">
+        <option>0.01</option><option>0.05</option><option selected>0.1</option>
+        <option>0.5</option><option>1</option>
+      </select> tBNB
+    </label>
+    <label>Memo (private)
+      <input id="memo" placeholder="e.g. invoice 42" autocomplete="off">
+    </label>
+    <button id="create">Create link</button>
+    <div id="created" hidden>
+      <p><strong>Your private link</strong> (the secret part after <code>#</code> never reaches any server):</p>
+      <textarea id="link" readonly rows="3"></textarea>
+      <button id="copy">Copy link</button>
+      <p><strong>What the public chain sees:</strong></p>
+      <pre id="publicView"></pre>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. Open a link you received</h2>
+    <p id="openHint">Paste a HushLink, or just open one — the details decrypt only in your browser.</p>
+    <textarea id="paste" rows="3" placeholder="Paste link here"></textarea>
+    <button id="open">Open link</button>
+    <pre id="opened" hidden></pre>
+  </section>
+
+  <section class="card">
+    <h2>How the privacy works (plain language)</h2>
+    <table>
+      <tr><th></th><th>Normal transfer</th><th>HushLink</th></tr>
+      <tr><td>Who sent it</td><td>Public forever</td><td>Deposit is a locked box with a random code</td></tr>
+      <tr><td>Who receives it</td><td>Public forever</td><td>Chosen at claim time, not written on-chain at deposit</td></tr>
+      <tr><td>How much</td><td>Exact amount public</td><td>Only fixed sizes (0.01 / 0.05 / 0.1 / 0.5 / 1), so amounts can't fingerprint you</td></tr>
+      <tr><td>Memo</td><td>Often public</td><td>Encrypted inside the link</td></tr>
+    </table>
+    <ol>
+      <li>You lock testnet BNB in the contract under a <em>commitment</em>: <code>sha256(secret)</code>. The chain sees the hash and a fixed size — nothing else.</li>
+      <li>The link carries the secret and the encrypted details after the <code>#</code>. Browsers never send that part to a server.</li>
+      <li>Whoever holds the link reveals the secret to claim, to any address. Each box opens exactly once.</li>
+      <li>In production this is the same shape as AnomaPay's shielded pool: deposit publicly, transfer privately inside the pool, withdraw when you choose. HushLink makes that flow understandable with a link anyone can share.</li>
+    </ol>
+    <p class="warn">Testnet demo. Never use real funds. Anyone with the link can claim — treat it like cash.</p>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
