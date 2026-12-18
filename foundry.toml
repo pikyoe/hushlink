@@ -1,0 +1,8 @@
+[profile.default]
+src = "contracts"
+test = "contracts/test"
+out = "contracts/out"
+cache_path = "contracts/cache"
+solc_version = "0.8.26"
+# No forge-std dependency: tests use a minimal cheatcode interface so the
+# suite runs offline with only a cached solc.

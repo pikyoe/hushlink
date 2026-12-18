@@ -1,12 +1,16 @@
 // Explorer view + selective receipt for HushLink.
 //
 // The point of this module is honesty you can check: it separates what a
-// public block explorer would show for a payment from what stays private,
+// public block explorer shows for a payment (including the depositor,
+// claim recipient, and timing that link deposit to claim) from what stays
+// inside the encrypted link until claim,
 // and it builds shareable receipts that contain ONLY the fields the holder
 // chose. Secret, recipient, and memo can never enter a receipt — they are
 // not read from the input at all, even if a caller passes them.
 
-export const ESCROW_CONTRACT = "0x4fb0e1096d11b924aba6cf15f43d95ea1b44639d";
+// PrivatePaymentLinkV2 (commit-reveal claim), deployed 2026-12-18.
+// v1 was 0x4fb0e1096d11b924aba6cf15f43d95ea1b44639d.
+export const ESCROW_CONTRACT = "0xc4863a688ca56028b2c0287f91504cf3a82ff5b5";
 export const BSC_TESTNET_RPC = "https://data-seed-prebsc-1-s1.binance.org:8545";
 // keccak256("deposits(bytes32)")[:4] — public getter of the deposits mapping.
 export const DEPOSITS_SELECTOR = "0x3d4dff7b";
@@ -51,17 +55,19 @@ export function explorerView({ commitment, denomination, status = "created", exp
   assertStatus(status);
   return {
     public: [
-      { label: "Commitment hash", value: commitment, note: "sha256(secret). A hash reveals nothing about who the payment is for." },
-      { label: "Fixed denomination", value: `${denomination} tBNB`, note: "One of five fixed sizes, so the amount cannot fingerprint this payment." },
-      { label: "Status", value: status, note: "Anyone can see a box exists and whether it was opened — not by whom it was meant for." },
+      { label: "Commitment hash", value: commitment, note: "sha256(secret). The same commitment appears in deposit and claim, so the two are publicly linkable." },
+      { label: "Fixed denomination", value: `${denomination} tBNB`, note: "One of five fixed sizes. Fixed sizes avoid odd-amount fingerprinting; they do not unlink this payment." },
+      { label: "Depositor address", value: "public on-chain", note: "The deposit transaction and deposits() getter expose who deposited." },
+      { label: "Claim recipient + gas payer", value: "public at claim", note: "The claim transaction and Claimed event expose who received it and who paid gas." },
+      { label: "Timing", value: "public on-chain", note: "Deposit and claim timestamps are public, completing the sender to recipient link." },
+      { label: "Status", value: status, note: "Anyone can see a box exists and whether it was opened." },
       { label: "Expiry / refund after", value: isoOrNull(refundAfter ?? expiresAt) ?? "not set", note: "Link expiry, then a grace period, then an unclaimed deposit can be refunded to the sender." },
       { label: "Escrow contract", value: ESCROW_CONTRACT, note: "BSC Testnet (chain 97). Demo settlement; shielded AnomaPay settlement is Path A." },
     ],
     private: [
-      { label: "Recipient", value: "hidden", note: "Chosen at claim time; never written on-chain at deposit." },
-      { label: "Memo / purpose", value: "hidden", note: "Encrypted inside the link fragment; browsers never send it to a server." },
-      { label: "Exact payment detail", value: "hidden", note: "Only the fixed denomination is public, not what the payment is for." },
-      { label: "Claim secret", value: "hidden", note: "Lives only in the link fragment. Whoever holds the link can claim — treat it like cash." },
+      { label: "Intended recipient", value: "hidden", note: "Inside the encrypted link and not on-chain at deposit; the actual claim recipient becomes public at claim, and the link does not bind it." },
+      { label: "Memo / purpose", value: "hidden", note: "Encrypted inside the link fragment; browsers never send it to a server and it never goes on-chain." },
+      { label: "Claim secret", value: "hidden", note: "Lives only in the link fragment until claim reveals it on-chain. Whoever holds the link can claim to any address — treat it like cash." },
     ],
   };
 }

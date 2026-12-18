@@ -6,6 +6,7 @@
 // 97, and waits for the receipt — success is claimed only after a receipt
 // with status 0x1. tBNB is testnet money with no real value.
 
+import { keccak_256 } from "@noble/hashes/sha3.js";
 import { ESCROW_CONTRACT, BSC_TESTNET_RPC } from "./explorer.mjs";
 import { assertDenomination, ZERO_ADDRESS } from "./crypto.mjs";
 
@@ -24,9 +25,13 @@ export const BSC_TESTNET = {
 // method used to derive these.
 export const SELECTORS = {
   deposit: "0x70aae7b8", // deposit(bytes32,uint64) payable
-  claim: "0x96c144f0", // claim(bytes32,address)
+  commit: "0xf14fcbc8", // commit(bytes32)
+  reveal: "0xad487790", // reveal(bytes32,address)
   refund: "0x7249fbb6", // refund(bytes32)
 };
+
+// v2 commit-reveal: reveal is only valid this long after the commit tx.
+export const MIN_COMMIT_WAIT_SEC = 120;
 
 const WEI = {
   "0.01": 10000000000000000n,
@@ -76,9 +81,30 @@ export function encodeDeposit(commitment, refundDelaySec) {
   return SELECTORS.deposit + bytes32Hex(commitment, "Commitment") + word(delay.toString(16));
 }
 
-/** claim(bytes32 claimSecret, address recipient) — secret revealed on-chain. */
-export function encodeClaim(claimSecret, recipient) {
-  return SELECTORS.claim + bytes32Hex(claimSecret, "Claim secret") + word(addressHex(recipient, "Recipient"));
+/**
+ * commitHash = keccak256(abi.encode(claimSecret, recipient, contract,
+ * chainId)), computed LOCALLY. Never via eth_call: that would leak the
+ * secret to the RPC. The hash reveals neither secret nor recipient, and
+ * binding the secret itself is what stops a mempool copier pre-committing.
+ */
+export function computeCommitHash(claimSecret, recipient, contract = ESCROW_CONTRACT, chainId = BSC_TESTNET.chainId) {
+  const encoded =
+    bytes32Hex(claimSecret, "Claim secret") +
+    word(addressHex(recipient, "Recipient")) +
+    word(addressHex(contract, "Contract")) +
+    word(BigInt(chainId).toString(16));
+  const bytes = Uint8Array.from(encoded.match(/../g), (h) => parseInt(h, 16));
+  return "0x" + [...keccak_256(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** commit(bytes32 commitHash) — step 1 of claiming, reveals nothing. */
+export function encodeCommit(commitHash) {
+  return SELECTORS.commit + bytes32Hex(commitHash, "Commit hash");
+}
+
+/** reveal(bytes32 claimSecret, address recipient) — step 2, after the wait. */
+export function encodeReveal(claimSecret, recipient) {
+  return SELECTORS.reveal + bytes32Hex(claimSecret, "Claim secret") + word(addressHex(recipient, "Recipient"));
 }
 
 /** refund(bytes32 commitment) — depositor only, after refundAfter. */
@@ -113,6 +139,12 @@ export function friendlyWalletError(error) {
   if (/alreadyclaimed/i.test(message)) return "This link was already claimed or refunded. Each box opens exactly once.";
   if (/tooearlytorefund/i.test(message)) return "Too early to refund, or this wallet is not the depositor.";
   if (/baddenomination/i.test(message)) return "Amount must be one of the fixed denominations.";
+  if (/nocommit|0xfbd0656a/i.test(message)) return "No matching commit found. Start the claim again so step 1 (commit) lands first.";
+  if (/committooyoung|0x99b0f4c3/i.test(message)) return "Commit is still too young — wait the full 120 seconds after step 1, then reveal.";
+  if (/commitexpired|0xa13644b8/i.test(message)) return "Commit expired (older than a day). Start the claim again.";
+  if (/claimexpired|0x82a49d9e/i.test(message)) return "Too late: the claim deadline (refundAfter) has passed, so this deposit can only be refunded to the sender now.";
+  if (/zerorecipient|0xd27b4443/i.test(message)) return "Recipient must not be the zero address — funds sent there are burned.";
+  if (/badrefunddelay|0x7e30f42f/i.test(message)) return "Refund delay must be between 1 hour and 365 days.";
   return message || "Wallet request failed.";
 }
 
@@ -197,7 +229,9 @@ export function nextStatus(current, action) {
   const moves = {
     created: { deposit: "deposited" },
     deposited: { claim: "claimed", refund: "refunded" },
-    refundable: { claim: "claimed", refund: "refunded" },
+    // v2: reveal reverts at/after refundAfter, so a refundable link can
+    // only be refunded, never claimed.
+    refundable: { refund: "refunded" },
   };
   const next = moves[current]?.[action];
   if (!next) throw new Error(`Cannot ${action} a link with status "${current}".`);
@@ -236,14 +270,36 @@ export async function sendDeposit(provider, { from, commitment, denomination, re
   }, "deposit", status, opts);
 }
 
-/** Claim by revealing the secret to the chosen recipient. User signs. */
-export async function sendClaim(provider, { from, claimSecret, recipient, status = "deposited" }, opts) {
-  return sendAndWait(provider, {
-    from: "0x" + addressHex(from, "Sender"),
-    to: ESCROW_CONTRACT,
-    value: "0x0",
-    data: encodeClaim(claimSecret, recipient),
-  }, "claim", status, opts);
+/**
+ * Claim in two transactions (v2 commit-reveal, anti-front-run):
+ * 1. commit(commitHash) — hash only, secret/recipient stay hidden.
+ * 2. Wait MIN_COMMIT_WAIT_SEC, then reveal(secret, recipient).
+ * A mempool copier who copies the reveal only pays the bound recipient;
+ * changing the recipient breaks the commit hash. opts.onStep(step, info)
+ * reports "commit-sent" | "committed" | "waiting" (secondsLeft) |
+ * "reveal-sent" for UI countdowns. opts.commitWaitMs overrides the wait
+ * (tests only — on-chain the contract still enforces 120s).
+ */
+export async function sendClaim(provider, { from, claimSecret, recipient, status = "deposited" }, opts = {}) {
+  const commitHash = computeCommitHash(claimSecret, recipient);
+  const sender = "0x" + addressHex(from, "Sender");
+  const base = { from: sender, to: ESCROW_CONTRACT, value: "0x0" };
+  // Validate the status move before sending anything.
+  nextStatus(status, "claim");
+  opts.onStep?.("commit-sent", { commitHash });
+  const commit = await sendAndWait(provider, { ...base, data: encodeCommit(commitHash) }, "claim", status, opts);
+  opts.onStep?.("committed", { hash: commit.hash, explorerUrl: commit.explorerUrl });
+  const waitMs = opts.commitWaitMs ?? (MIN_COMMIT_WAIT_SEC + 5) * 1000;
+  const sleep = opts.sleep ?? sleepDefault;
+  const started = Date.now();
+  while (Date.now() - started < waitMs) {
+    const left = Math.ceil((waitMs - (Date.now() - started)) / 1000);
+    opts.onStep?.("waiting", { secondsLeft: left });
+    await sleep(Math.min(1000, waitMs - (Date.now() - started)));
+  }
+  opts.onStep?.("reveal-sent", {});
+  const reveal = await sendAndWait(provider, { ...base, data: encodeReveal(claimSecret, recipient) }, "claim", status, opts);
+  return { ...reveal, commitHash, commitTxHash: commit.hash };
 }
 
 /** Refund to the depositor after refundAfter. User signs. */

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   BSC_TESTNET, SELECTORS, denominationWei,
-  encodeDeposit, encodeClaim, encodeRefund,
+  encodeDeposit, encodeCommit, encodeReveal, computeCommitHash, encodeRefund,
   connectWallet, ensureTestnet, sendDeposit, sendClaim, sendRefund,
   nextStatus, friendlyWalletError, explorerTxUrl, shortAddress,
 } from "../src/wallet.mjs";
@@ -37,16 +37,27 @@ test("calldata encoding matches the contract ABI exactly", () => {
   assert.ok(deposit.includes("ab".repeat(32)));
   assert.ok(deposit.endsWith((604800).toString(16).padStart(64, "0")));
 
-  const claim = encodeClaim(SECRET, RECIPIENT);
-  assert.ok(claim.startsWith(SELECTORS.claim));
-  assert.ok(claim.includes("07".repeat(32)));
-  assert.ok(claim.endsWith(RECIPIENT.slice(2).toLowerCase().padStart(64, "0")));
+  const reveal = encodeReveal(SECRET, RECIPIENT);
+  assert.ok(reveal.startsWith(SELECTORS.reveal));
+  assert.ok(reveal.includes("07".repeat(32)));
+  assert.ok(reveal.endsWith(RECIPIENT.slice(2).toLowerCase().padStart(64, "0")));
+
+  // Commit hash known vector, cross-checked with cast:
+  // keccak256(abi.encode(0x11..11, 0x2222..2222, escrow v2, 97))
+  const commitHash = computeCommitHash(
+    new Uint8Array(32).fill(0x11),
+    "0x2222222222222222222222222222222222222222",
+  );
+  assert.equal(commitHash, "0xccf885182b393ae7570992436dcc323f3934761c02da1d4619a1e51de4252c6d");
+  assert.equal(encodeCommit(commitHash), SELECTORS.commit + commitHash.slice(2));
+  // Recipient is bound: a different recipient gives a different hash.
+  assert.notEqual(computeCommitHash(SECRET, RECIPIENT), computeCommitHash(SECRET, SENDER));
 
   const refund = encodeRefund(COMMITMENT);
   assert.equal(refund, SELECTORS.refund + "ab".repeat(32));
 
   assert.throws(() => encodeDeposit("0x1234", 1), /32-byte/);
-  assert.throws(() => encodeClaim(SECRET, "not-an-address"), /EVM address/);
+  assert.throws(() => encodeReveal(SECRET, "not-an-address"), /EVM address/);
 });
 
 test("denomination wei is exact, no float drift", () => {
@@ -111,7 +122,7 @@ test("deposit: sends value + calldata to escrow, status created -> deposited onl
   assert.equal(result.explorerUrl, `https://testnet.bscscan.com/tx/${HASH}`);
 });
 
-test("claim: secret from a real link encodes to its commitment, status -> claimed", async () => {
+test("claim: commit then reveal, secret from a real link, status -> claimed", async () => {
   const { fragment, commitment } = await createPaymentLink({ recipient: RECIPIENT, amount: 0.05 });
   const opened = await openPaymentLink(fragment);
   const secretBytes = fromBase64Url(opened.claimSecret);
@@ -122,10 +133,16 @@ test("claim: secret from a real link encodes to its commitment, status -> claime
     eth_sendTransaction: HASH,
     eth_getTransactionReceipt: { status: "0x1", transactionHash: HASH },
   });
-  const result = await sendClaim(provider, { from: SENDER, claimSecret: secretBytes, recipient: RECIPIENT }, { sleep: noSleep });
-  const tx = provider.calls.find((c) => c.method === "eth_sendTransaction").params[0];
-  assert.equal(tx.value, "0x0");
-  assert.equal(tx.data, encodeClaim(secretBytes, RECIPIENT));
+  const steps = [];
+  const result = await sendClaim(provider, { from: SENDER, claimSecret: secretBytes, recipient: RECIPIENT },
+    { sleep: noSleep, commitWaitMs: 0, onStep: (step) => steps.push(step) });
+  const txs = provider.calls.filter((c) => c.method === "eth_sendTransaction").map((c) => c.params[0]);
+  assert.equal(txs.length, 2);
+  assert.equal(txs[0].value, "0x0");
+  assert.equal(txs[0].data, encodeCommit(computeCommitHash(secretBytes, RECIPIENT)));
+  assert.ok(!txs[0].data.includes(Buffer.from(secretBytes).toString("hex")), "commit must not leak the secret");
+  assert.equal(txs[1].data, encodeReveal(secretBytes, RECIPIENT));
+  assert.deepEqual(steps, ["commit-sent", "committed", "reveal-sent"]);
   assert.equal(result.status, "claimed");
 });
 
@@ -160,7 +177,7 @@ test("reverted receipt is a failure, never a success status", async () => {
     eth_getTransactionReceipt: { status: "0x0", transactionHash: HASH },
   });
   await assert.rejects(
-    () => sendClaim(provider, { from: SENDER, claimSecret: SECRET, recipient: RECIPIENT }, { sleep: noSleep }),
+    () => sendClaim(provider, { from: SENDER, claimSecret: SECRET, recipient: RECIPIENT }, { sleep: noSleep, commitWaitMs: 0 }),
     /reverted on-chain/,
   );
 });
@@ -171,6 +188,7 @@ test("status machine rejects invalid moves", () => {
   assert.equal(nextStatus("refundable", "refund"), "refunded");
   assert.throws(() => nextStatus("created", "claim"), /Cannot claim/);
   assert.throws(() => nextStatus("claimed", "refund"), /Cannot refund/);
+  assert.throws(() => nextStatus("refundable", "claim"), /Cannot claim/); // v2 deadline
   assert.equal(shortAddress(RECIPIENT), "0x3753…eCb9");
   assert.throws(() => explorerTxUrl("0x1234"), /transaction hash/);
   assert.equal(BSC_TESTNET.chainIdHex, "0x61");

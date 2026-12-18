@@ -4,22 +4,150 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src https://data-seed-prebsc-1-s1.binance.org:8545; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>HushLink — Private Payment Links on BNB Chain</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <main>
-  <h1>🔒 HushLink</h1>
-  <p class="tag">Send a payment link. The public sees a locked box — not who it is for, not how much is inside.</p>
-  <p class="badge">BNB Smart Chain Testnet · AnomaPay track · Onchain Privacy Made Easy</p>
-  <p class="steps"><strong>1.</strong> Lock a fixed size in a box &nbsp;→&nbsp; <strong>2.</strong> Share the link like cash &nbsp;→&nbsp; <strong>3.</strong> They claim to any address. The public sees the box, never who it is for.</p>
+  <header class="hero">
+    <p class="badge">BNB Smart Chain Testnet · AnomaPay track</p>
+    <h1>🔒 HushLink</h1>
+    <p class="tag">Send a payment as a link.</p>
+    <p class="sub">Lock a fixed amount, share the link like cash, and let the recipient claim to any address. The memo and intended recipient stay encrypted inside the link until claim.</p>
+    <p class="honest"><strong>Honest demo limit:</strong> today's testnet escrow is public — deposit and claim can be linked on-chain. Shielded AnomaPay settlement is not live yet. Test money only, never real funds.</p>
+    <ol class="steps">
+      <li><span>1</span>Create &amp; deposit</li>
+      <li><span>2</span>Share the link</li>
+      <li><span>3</span>Recipient claims</li>
+    </ol>
+  </header>
 
+  <section class="card walletbar">
+    <h2>Wallet · BSC Testnet only</h2>
+    <p>Deposit and claim are signed by <strong>your own browser wallet</strong>.
+      This page never sees your private key. It only works on
+      <strong>BSC Testnet (chain 97)</strong> with <strong>tBNB, test money
+      with no real value</strong> — if your wallet is on another network,
+      connecting will ask it to switch.</p>
+    <button id="connectWallet">Connect wallet</button>
+    <p id="walletStatus">Not connected.</p>
+  </section>
+  <section class="card primary">
+    <p class="kicker">Start here</p><h2>1 · Create a payment link</h2><p class="muted">Testnet escrow demo. Fixed denominations only, on purpose.</p>
+    <label>Recipient address
+      <input id="recipient" placeholder="0x…" autocomplete="off">
+    </label>
+    <label>Amount (fixed denominations only — this is on purpose)
+      <select id="amount">
+        <option>0.01</option><option>0.05</option><option selected>0.1</option>
+        <option>0.5</option><option>1</option>
+      </select> tBNB
+    </label>
+    <label>Memo (inside the encrypted link, not on-chain)
+      <input id="memo" placeholder="e.g. invoice 42" autocomplete="off">
+    </label>
+    <label>Link expiry
+      <select id="expiry">
+        <option value="3600000">1 hour</option>
+        <option value="86400000">24 hours</option>
+        <option value="604800000" selected>7 days</option>
+        <option value="">No expiry</option>
+      </select>
+    </label>
+    <button id="create">Create link</button>
+    <p class="warn">Anyone holding the link can claim it — treat it like cash. Never post it publicly.</p>
+    <div id="created" hidden>
+      <p><strong>Your private link</strong> (the secret part after <code>#</code> never reaches any server):</p>
+      <textarea id="link" readonly rows="3"></textarea>
+      <button id="copy">Copy link</button>
+    </div>
+  </section>
   <section class="card">
-    <h2>Your AnomaPay identity (real SDK)</h2>
+    <p class="kicker">Received a link?</p><h2>2 · Open &amp; claim</h2>
+    <p id="openHint">Paste a HushLink, or just open one — the details decrypt only in your browser.</p>
+    <textarea id="paste" rows="3" placeholder="Paste link here"></textarea>
+    <button id="open">Open link</button>
+    <pre id="opened" hidden></pre>
+    <div id="claimBox" hidden>
+      <p id="claimChainStatus"></p>
+      <label>Claim to this address (you choose it now — it becomes public in the claim transaction)
+        <input id="claimRecipient" placeholder="0x…" autocomplete="off">
+      </label>
+      <button id="recheckClaim">Recheck deposit status</button>
+      <button id="claim">Claim with my wallet (tBNB)</button>
+      <button id="refundClaim" hidden>Refund to depositor wallet</button>
+      <p id="claimStatus" hidden></p>
+      <p class="warn">Claiming takes two wallet confirmations with a
+        120-second wait between them (commit, then reveal — this stops
+        mempool front-running). The address above is locked in at step 1,
+        and both steps must land before the claim deadline (refundAfter);
+        after that only the sender can refund. Anyone holding the link can
+        claim — treat the link like cash.</p>
+    </div>
+  </section>
+  <section class="card" id="explorerCard" hidden>
+    <h2>Explorer view — check the privacy yourself</h2>
+    <p>Don't trust the claim, inspect it. This lists what a public block
+      explorer shows for this payment, next to what stays inside the link
+      until claim. Honest limit: the same commitment appears in deposit and
+      claim, so after claiming anyone can link depositor → recipient,
+      amount, and timing. This demo is a bearer-note escrow, not yet a
+      shielded pool.</p>
+    <h3>👁 What the public sees</h3>
+    <table id="explorerPublic"></table>
+    <h3>🔒 What stays inside the link (until claim)</h3>
+    <table id="explorerPrivate"></table>
+    <button id="checkChain">Check on-chain status (read-only)</button>
+    <p id="chainStatus" hidden></p>
+    <h3>Deposit this link on BSC Testnet</h3>
+    <p>Lock the fixed denomination in the escrow contract under this link's
+      commitment. Your wallet asks you to confirm; the chain publicly sees
+      your depositor address, the commitment, the fixed size, and the
+      timing. Until you deposit, the status check honestly
+      reports “not found”.</p>
+    <button id="deposit">Deposit with my wallet (tBNB)</button>
+    <button id="refund" hidden>Refund to my wallet</button>
+    <p id="depositStatus" hidden></p>
+  </section>
+  <section class="card" id="receiptCard" hidden>
+    <h2>Selective receipt</h2>
+    <p>Need to prove a payment to an accountant or client without opening
+      your whole history? Choose only the fields to share. The recipient,
+      memo, and claim secret can never enter a receipt.</p>
+    <label><input type="checkbox" id="rcStatus" checked> Status</label>
+    <label><input type="checkbox" id="rcDenomination" checked> Denomination</label>
+    <label><input type="checkbox" id="rcExpiry" checked> Expiry</label>
+    <label><input type="checkbox" id="rcCommitment" checked> Short commitment</label>
+    <label><input type="checkbox" id="rcContract"> Escrow contract</label>
+    <label><input type="checkbox" id="rcChain"> Chain</label>
+    <pre id="receiptView"></pre>
+    <button id="copyReceipt">Copy receipt</button>
+    <button id="downloadReceipt">Download receipt (.json)</button>
+  </section>
+  <section class="card">
+    <h2>How the privacy works (plain language)</h2>
+    <table>
+      <tr><th></th><th>Normal transfer</th><th>HushLink</th></tr>
+      <tr><td>Who sent it</td><td>Public forever</td><td>Depositor address is public at deposit</td></tr>
+      <tr><td>Who receives it</td><td>Public forever</td><td>Not on-chain at deposit; public once claimed, and linkable to the deposit via the shared commitment</td></tr>
+      <tr><td>How much</td><td>Exact amount public</td><td>Fixed size is public (0.01 / 0.05 / 0.1 / 0.5 / 1); fixed sizes avoid odd-amount fingerprinting but do not unlink the payment</td></tr>
+      <tr><td>Memo</td><td>Often public</td><td>Encrypted inside the link, never on-chain</td></tr>
+    </table>
+    <ol>
+      <li>You lock testnet BNB in the contract under a <em>commitment</em>: <code>sha256(secret)</code>. The chain publicly sees your address, the commitment, the fixed size, and the timing.</li>
+      <li>The link carries the secret and the encrypted details after the <code>#</code>. Browsers never send that part to a server.</li>
+      <li>Whoever holds the link claims to any address in two steps: first a commit hash (secret and recipient hidden), then, after 120 seconds, the reveal. Copying the reveal from the mempool only pays the address locked into the commit, so the claim cannot be front-run to a thief's address. Each box opens exactly once, and only before the refund deadline.</li>
+      <li>Real unlinkability needs AnomaPay's shielded pool: deposit publicly, transfer privately inside the pool, withdraw when you choose. That settlement (Path A) is not live in this demo yet; HushLink is building the link UX and explainer for it.</li>
+    </ol>
+    <p class="warn">Testnet demo. Never use real funds. Anyone with the link can claim to any address — treat it like cash. Deposit and claim are publicly linkable in this escrow demo.</p>
+  </section>
+  <section class="card secondary">
+    <p class="kicker">Supporting · real AnomaPay SDK</p><h2>Your AnomaPay identity</h2><p class="muted">Optional. This does not settle the payment above yet — shielded settlement waits for AnomaPay network configuration.</p>
     <p>This creates a real AnomaPay keyring with
       <code>@anomaorg/anoma-app-sdk</code> 2.0.1, entirely in your browser,
       and derives your <strong>Pay Address</strong> — the address people can
-      pay privately. No account, no server, nothing is sent anywhere.</p>
+      be paid through AnomaPay once shielded settlement is available. No account, no server, nothing is sent anywhere.</p>
     <button id="makeIdentity">Create ephemeral identity</button>
     <div id="identity" hidden>
       <label>Your Pay Address (safe to share)
@@ -41,124 +169,6 @@
     <button id="checkPayAddress">Validate with SDK</button>
     <p id="payAddressCheck" hidden></p>
     <p id="settlementLabel" class="warn"></p>
-  </section>
-
-  <section class="card">
-    <h2>Wallet — BSC Testnet only</h2>
-    <p>Deposit and claim are signed by <strong>your own browser wallet</strong>.
-      This page never sees your private key. It only works on
-      <strong>BSC Testnet (chain 97)</strong> with <strong>tBNB, test money
-      with no real value</strong> — if your wallet is on another network,
-      connecting will ask it to switch.</p>
-    <button id="connectWallet">Connect wallet</button>
-    <p id="walletStatus">Not connected.</p>
-  </section>
-
-  <section class="card">
-    <h2>1. Create a private payment link</h2>
-    <label>Recipient address
-      <input id="recipient" placeholder="0x…" autocomplete="off">
-    </label>
-    <label>Amount (fixed denominations only — this is on purpose)
-      <select id="amount">
-        <option>0.01</option><option>0.05</option><option selected>0.1</option>
-        <option>0.5</option><option>1</option>
-      </select> tBNB
-    </label>
-    <label>Memo (private)
-      <input id="memo" placeholder="e.g. invoice 42" autocomplete="off">
-    </label>
-    <label>Link expiry
-      <select id="expiry">
-        <option value="3600000">1 hour</option>
-        <option value="86400000">24 hours</option>
-        <option value="604800000" selected>7 days</option>
-        <option value="">No expiry</option>
-      </select>
-    </label>
-    <button id="create">Create link</button>
-    <p class="warn">Anyone holding the link can claim it — treat it like cash. Never post it publicly.</p>
-    <div id="created" hidden>
-      <p><strong>Your private link</strong> (the secret part after <code>#</code> never reaches any server):</p>
-      <textarea id="link" readonly rows="3"></textarea>
-      <button id="copy">Copy link</button>
-    </div>
-  </section>
-
-  <section class="card" id="explorerCard" hidden>
-    <h2>Explorer view — check the privacy yourself</h2>
-    <p>Don't trust the claim, inspect it. This is exactly what a public
-      block explorer would show for this payment, next to what stays
-      private. The recipient, memo, and secret are not on-chain at all —
-      they exist only inside the link.</p>
-    <h3>👁 What the public sees</h3>
-    <table id="explorerPublic"></table>
-    <h3>🔒 What stays private</h3>
-    <table id="explorerPrivate"></table>
-    <button id="checkChain">Check on-chain status (read-only)</button>
-    <p id="chainStatus" hidden></p>
-    <h3>Deposit this link on BSC Testnet</h3>
-    <p>Lock the fixed denomination in the escrow contract under this link's
-      commitment. Your wallet asks you to confirm; the chain sees only the
-      hash and the fixed size. Until you deposit, the status check honestly
-      reports “not found”.</p>
-    <button id="deposit">Deposit with my wallet (tBNB)</button>
-    <button id="refund" hidden>Refund to my wallet</button>
-    <p id="depositStatus" hidden></p>
-  </section>
-
-  <section class="card" id="receiptCard" hidden>
-    <h2>Selective receipt</h2>
-    <p>Need to prove a payment to an accountant or client without opening
-      your whole history? Choose only the fields to share. The recipient,
-      memo, and claim secret can never enter a receipt.</p>
-    <label><input type="checkbox" id="rcStatus" checked> Status</label>
-    <label><input type="checkbox" id="rcDenomination" checked> Denomination</label>
-    <label><input type="checkbox" id="rcExpiry" checked> Expiry</label>
-    <label><input type="checkbox" id="rcCommitment" checked> Short commitment</label>
-    <label><input type="checkbox" id="rcContract"> Escrow contract</label>
-    <label><input type="checkbox" id="rcChain"> Chain</label>
-    <pre id="receiptView"></pre>
-    <button id="copyReceipt">Copy receipt</button>
-    <button id="downloadReceipt">Download receipt (.json)</button>
-  </section>
-
-  <section class="card">
-    <h2>2. Open a link you received</h2>
-    <p id="openHint">Paste a HushLink, or just open one — the details decrypt only in your browser.</p>
-    <textarea id="paste" rows="3" placeholder="Paste link here"></textarea>
-    <button id="open">Open link</button>
-    <pre id="opened" hidden></pre>
-    <div id="claimBox" hidden>
-      <p id="claimChainStatus"></p>
-      <label>Claim to this address (you choose it now — it was never on-chain)
-        <input id="claimRecipient" placeholder="0x…" autocomplete="off">
-      </label>
-      <button id="claim">Claim with my wallet (tBNB)</button>
-      <button id="refundClaim" hidden>Refund to depositor wallet</button>
-      <p id="claimStatus" hidden></p>
-      <p class="warn">Claiming reveals the link secret on-chain and pays the
-        address above, exactly once. Anyone holding the link can do this —
-        treat the link like cash.</p>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2>How the privacy works (plain language)</h2>
-    <table>
-      <tr><th></th><th>Normal transfer</th><th>HushLink</th></tr>
-      <tr><td>Who sent it</td><td>Public forever</td><td>Deposit is a locked box with a random code</td></tr>
-      <tr><td>Who receives it</td><td>Public forever</td><td>Chosen at claim time, not written on-chain at deposit</td></tr>
-      <tr><td>How much</td><td>Exact amount public</td><td>Only fixed sizes (0.01 / 0.05 / 0.1 / 0.5 / 1), so amounts can't fingerprint you</td></tr>
-      <tr><td>Memo</td><td>Often public</td><td>Encrypted inside the link</td></tr>
-    </table>
-    <ol>
-      <li>You lock testnet BNB in the contract under a <em>commitment</em>: <code>sha256(secret)</code>. The chain sees the hash and a fixed size — nothing else.</li>
-      <li>The link carries the secret and the encrypted details after the <code>#</code>. Browsers never send that part to a server.</li>
-      <li>Whoever holds the link reveals the secret to claim, to any address. Each box opens exactly once.</li>
-      <li>In production this is the same shape as AnomaPay's shielded pool: deposit publicly, transfer privately inside the pool, withdraw when you choose. HushLink makes that flow understandable with a link anyone can share.</li>
-    </ol>
-    <p class="warn">Testnet demo. Never use real funds. Anyone with the link can claim — treat it like cash.</p>
   </section>
 </main>
 <script type="module" src="app.bundle.js"></script>

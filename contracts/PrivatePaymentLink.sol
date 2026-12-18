@@ -2,12 +2,18 @@
 pragma solidity ^0.8.24;
 
 /// @title PrivatePaymentLink — fixed-denomination commitment escrow for BSC Testnet
-/// @notice The depositor publishes only sha256(claimSecret) and a fixed
-/// denomination. Recipient and memo stay inside the encrypted payment link
-/// (URL fragment, never sent to a server). Whoever holds the link reveals
-/// the secret to claim to any address they choose, breaking the public
-/// link between depositor and recipient. Each commitment can be claimed
-/// once (nullifier = the commitment itself).
+/// @notice Bearer-note escrow demo (BSC Testnet). The depositor, commitment
+/// sha256(claimSecret), fixed denomination, and timing are all public, and
+/// the same commitment appears at claim, so deposit and claim ARE publicly
+/// linkable — this contract alone provides no unlinkability. Only the memo
+/// and intended recipient stay inside the encrypted payment link (URL
+/// fragment, never sent to a server), and the link does not bind the claim
+/// recipient. Whoever holds the link reveals the secret to claim to any
+/// address they choose; that broadcast secret can in principle be
+/// front-run from the mempool. Each commitment can be claimed once
+/// (nullifier = the commitment itself). Real privacy requires shielded
+/// settlement (AnomaPay Path A) or a redesigned v2. NOTE: comment-only
+/// honesty fix 2026-12-18; deployed bytecode is unchanged.
 contract PrivatePaymentLink {
     struct Deposit {
         uint256 amount;

@@ -7,10 +7,12 @@
   "scripts": {
     "test": "node --test",
     "start": "npx --yes serve public -l 4173",
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "test:contract": "forge test"
   },
   "dependencies": {
-    "@anomaorg/anoma-app-sdk": "2.0.1"
+    "@anomaorg/anoma-app-sdk": "2.0.1",
+    "@noble/hashes": "1.8.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

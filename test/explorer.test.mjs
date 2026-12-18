@@ -90,7 +90,7 @@ test("checkOnChain is read-only eth_call to the escrow contract", async () => {
   const { status } = await checkOnChain(COMMITMENT, fakeFetch);
   assert.equal(status, "not-found");
   assert.equal(sent.body.method, "eth_call");
-  assert.equal(sent.body.params[0].to, "0x4fb0e1096d11b924aba6cf15f43d95ea1b44639d");
+  assert.equal(sent.body.params[0].to, "0xc4863a688ca56028b2c0287f91504cf3a82ff5b5");
   assert.ok(sent.body.params[0].data.startsWith("0x3d4dff7b"));
   assert.ok(sent.body.params[0].data.endsWith("ab".repeat(32)));
 });

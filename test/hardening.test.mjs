@@ -7,7 +7,7 @@ import {
   createPaymentLink, openPaymentLink, toBase64Url,
 } from "../src/crypto.mjs";
 import { explorerView, buildReceipt, receiptText, amountMatchesLink, checkOnChain } from "../src/explorer.mjs";
-import { sendClaim, sendDeposit, encodeClaim, encodeDeposit, refundDelayForExpiry } from "../src/wallet.mjs";
+import { sendClaim, sendDeposit, encodeReveal, encodeDeposit, refundDelayForExpiry } from "../src/wallet.mjs";
 
 const RECIPIENT = "0x1111111111111111111111111111111111111111";
 const ZERO = "0x0000000000000000000000000000000000000000";
@@ -44,7 +44,7 @@ test("audit: invalid status must be rejected BEFORE any transaction is sent", as
 
 test("audit: zero address is rejected as recipient everywhere", async () => {
   await assert.rejects(createPaymentLink({ recipient: ZERO, amount: 0.1 }), /zero/i);
-  assert.throws(() => encodeClaim(new Uint8Array(32), ZERO), /zero/i);
+  assert.throws(() => encodeReveal(new Uint8Array(32), ZERO), /zero/i);
 });
 
 test("audit: crafted link payloads are validated on open", async () => {

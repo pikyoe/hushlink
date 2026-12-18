@@ -8,6 +8,13 @@ without ayah's word), `src/crypto.mjs`, `src/wallet.mjs`, `src/explorer.mjs`,
 contract changes are v2 recommendations only, since the deployed bytecode
 cannot change.
 
+> **Correction 2026-12-18:** finding 6 below ("deposit side stays
+> unlinked") is WRONG — the same commitment appears in deposit and claim,
+> and `deposits()` exposes the depositor, so sender → recipient + amount +
+> timing are publicly linkable after claim. See `../../AUDIT-20261218.md`.
+> Claims in README/UI/explorer were lowered accordingly the same day;
+> contract EVM tests now live in `contracts/test/`.
+
 ## Contract findings
 
 Sound: checks-effects-interactions in `claim`/`refund` (flag set before the
@@ -41,7 +48,7 @@ impossible forever (`AlreadyExists`), which is the nullifier property;
 5. **Forced native token is stuck (Info).** No `receive`/sweep; BNB forced
    in via `selfdestruct` can never leave. Acceptable for escrow.
 6. **`Claimed` event links commitment→recipient+amount (Info, inherent).**
-   The claim side is public by design; the deposit side stays unlinked.
+   The claim side is public by design. ~~The deposit side stays unlinked.~~ (Corrected 2026-12-18: it does not — see note above.)
 
 ## Client findings — all reproduced by test, then fixed
 
